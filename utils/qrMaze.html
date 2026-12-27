@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>حجر ورقة مقص</title>
+<style>
+  :root{--bg:#f2f2f2;--card:#fff;--text:#111;--muted:#666;--btn:#111;--btntext:#fff;--win:#16a34a;--lose:#dc2626;--tie:#ca8a04}
+  @media (prefers-color-scheme: dark){:root{--bg:#121212;--card:#1e1e1e;--text:#f1f1f1;--muted:#a0a0a0;--btn:#f1f1f1;--btntext:#111}}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;text-align:center;padding:12px;user-select:none}
+  h1{font-size:19px;margin:2px 0 0}
+  .sub{font-size:12px;color:var(--muted);margin:0 0 8px}
+  .card{max-width:360px;margin:6px auto;background:var(--card);border-radius:14px;padding:10px 12px;box-shadow:0 4px 15px rgba(0,0,0,.12)}
+  #score{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  #score div{font-size:12px;color:var(--muted)}
+  #score b{display:block;font-size:22px;color:var(--text)}
+  #streak{font-size:12px;color:var(--muted);min-height:16px;margin-top:2px}
+  #arena{display:flex;justify-content:space-around;align-items:center;min-height:96px;border-top:1px solid rgba(128,128,128,.25);padding-top:6px}
+  .side{font-size:12px;color:var(--muted)}
+  .hand{font-size:52px;line-height:1.2;transition:transform .15s}
+  .shake{animation:shake .5s ease-in-out}
+  @keyframes shake{0%,100%{transform:translateY(0)}25%{transform:translateY(-14px) rotate(-8deg)}75%{transform:translateY(-14px) rotate(8deg)}}
+  .vs{font-size:18px;font-weight:bold;color:var(--muted)}
+  #result{min-height:28px;font-size:19px;font-weight:bold;margin:2px 0 0}
+  .win{color:var(--win)}.lose{color:var(--lose)}.tie{color:var(--tie)}
+  #choices{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:360px;margin:8px auto}
+  #choices button{padding:10px 0;font-size:34px;border:none;border-radius:14px;background:var(--btn);color:var(--btntext);cursor:pointer}
+  #choices button span{display:block;font-size:13px;margin-top:2px}
+  #choices button:active{transform:scale(.95)}
+  #choices button:disabled{opacity:.5}
+  #reset{margin:2px 0 14px;padding:8px 16px;font-size:14px;border:1px solid var(--muted);border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}
+</style>
+</head>
+<body>
+<h1>✊ حجر ورقة مقص ✌️</h1>
+<p class="sub">العب ضد الكمبيوتر</p>
+
+<div class="card">
+  <div id="score">
+    <div>فزت<b id="w">0</b></div>
+    <div>تعادل<b id="t">0</b></div>
+    <div>خسرت<b id="l">0</b></div>
+  </div>
+  <div id="streak"></div>
+  <div id="arena">
+    <div><div class="side">أنت</div><div class="hand" id="me">❓</div></div>
+    <div class="vs">VS</div>
+    <div><div class="side">الكمبيوتر</div><div class="hand" id="cpu">❓</div></div>
+  </div>
+  <div id="result">اختر من الأسفل 👇</div>
+</div>
+
+<div id="choices">
+  <button onclick="play('r')">✊<span>حجر</span></button>
+  <button onclick="play('p')">📄<span>ورقة</span></button>
+  <button onclick="play('s')">✂️<span>مقص</span></button>
+</div>
+<button id="reset" onclick="resetAll()">🔄 تصفير النتيجة</button>
+
+<script>
+const ICON={r:'✊',p:'📄',s:'✂️'}, BEATS={r:'s',p:'r',s:'p'};
+const $=id=>document.getElementById(id);
+let st={w:0,t:0,l:0,streak:0,best:0}, busy=false;
+
+try{ const saved=JSON.parse(localStorage.getItem('rps_state')||'null'); if(saved&&typeof saved.w=='number') st=Object.assign(st,saved); }catch(e){}
+const save=()=>{ try{ localStorage.setItem('rps_state',JSON.stringify(st)); }catch(e){} };
+
+// اختيار عشوائي منصف
+function rnd3(){
+  try{ const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]%3; }catch(e){ return Math.floor(Math.random()*3); }
+}
+const pickCpu=()=>['r','p','s'][rnd3()];
+// 1: أنا أفوز، -1: أخسر، 0: تعادل
+const outcome=(me,cpu)=> me===cpu?0:(BEATS[me]===cpu?1:-1);
+
+function render(){
+  $('w').textContent=st.w; $('t').textContent=st.t; $('l').textContent=st.l;
+  $('streak').textContent = st.streak>1 ? `🔥 ${st.streak} انتصارات متتالية • أفضل سلسلة: ${st.best}` : (st.best>1 ? `أفضل سلسلة انتصارات: ${st.best}` : '');
+}
+
+function play(me){
+  if(busy) return;
+  busy=true;
+  document.querySelectorAll('#choices button').forEach(b=>b.disabled=true);
+  $('result').className=''; $('result').textContent='...';
+  $('me').textContent='👊'; $('cpu').textContent='👊';
+  $('me').classList.remove('shake'); $('cpu').classList.remove('shake'); void $('me').offsetWidth;
+  $('me').classList.add('shake'); $('cpu').classList.add('shake');
+  const cpu=pickCpu();
+  setTimeout(()=>{
+    $('me').textContent=ICON[me]; $('cpu').textContent=ICON[cpu];
+    const r=outcome(me,cpu);
+    if(r===1){ st.w++; st.streak++; st.best=Math.max(st.best,st.streak); $('result').className='win'; $('result').textContent='🎉 فزت!'; }
+    else if(r===-1){ st.l++; st.streak=0; $('result').className='lose'; $('result').textContent='💔 خسرت'; }
+    else { st.t++; $('result').className='tie'; $('result').textContent='🤝 تعادل'; }
+    save(); render();
+    document.querySelectorAll('#choices button').forEach(b=>b.disabled=false);
+    busy=false;
+  },550);
+}
+
+function resetAll(){
+  st={w:0,t:0,l:0,streak:0,best:0}; save(); render();
+  $('me').textContent='❓'; $('cpu').textContent='❓';
+  $('result').className=''; $('result').textContent='اختر من الأسفل 👇';
+}
+
+document.addEventListener('keydown',e=>{
+  const k={'1':'r','2':'p','3':'s'}[e.key]; if(k) play(k);
+});
+render();
+</script>
+</body>
+</html>

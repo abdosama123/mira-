@@ -15,8 +15,8 @@ module.exports.config = {
  * الأفضل وضعها في متغيرات الاستضافة RENDER_KEY_1 و RENDER_KEY_2 بدل كتابتها في الكود (حتى لا تظهر في GitHub).
  */
 const ACCOUNTS = [
-    { name: 'الامبراطور',  key: process.env.RENDER_KEY_1 || 'rnd_Nc0uVO3Vp3LRtumucvWpWuTZMxL1' },
-    { name: 'تويكس', key: process.env.RENDER_KEY_2 || 'rnd_mXyRzgsI1SguFSYQThhMILovmdgR' }
+    { name: '1',  key: process.env.RENDER_KEY_1 || '' },
+    { name: '2', key: process.env.RENDER_KEY_2 || '' }
 ].filter(a => a.key && !a.key.startsWith('ضع_'));
 
 const TTL = 10 * 60 * 1000;
